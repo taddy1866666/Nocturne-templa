@@ -1,0 +1,55 @@
+name: Import original website
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-site:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out template repository
+        uses: actions/checkout@v4
+
+      - name: Download original website source
+        env:
+          SOURCE_REF: 8d9c283efc4bbde4b4b3132d08a755b978689901
+        run: |
+          curl -L --fail --retry 3 \
+            "https://codeload.github.com/justshivv/Opentune/tar.gz/$SOURCE_REF" \
+            -o source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz -C source
+
+      - name: Import website and preserve license
+        run: |
+          SOURCE_DIR="$(find source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          test -d "$SOURCE_DIR/site"
+          cp -a "$SOURCE_DIR/site/." .
+          cp "$SOURCE_DIR/LICENSE" ./LICENSE
+          cat > SOURCE-NOTICE.md <<'EOF'
+          # Source and license
+
+          The website files in this repository are imported from
+          [justshivv/Opentune](https://github.com/justshivv/Opentune),
+          directory `site/`, at commit
+          `8d9c283efc4bbde4b4b3132d08a755b978689901`.
+
+          The upstream project is licensed under GNU General Public License v3.0.
+          The imported website and derivative distributions must retain the
+          applicable GPL-3.0 terms and notices. See [LICENSE](LICENSE).
+          EOF
+
+      - name: Commit imported website
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Website is already up to date."
+          else
+            git commit -m "Import original website as reusable template"
+            git push
+          fi
